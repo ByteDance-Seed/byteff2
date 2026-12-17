@@ -402,12 +402,26 @@ class ClassicalForceField:
         improper_counts: torch.Tensor,
         calc_partial_hessian: bool = False,
     ):
+        """Evaluate three cyclic improper terms with one-third of the predicted k each."""
         if improper_idx.shape[0] == 0:
             return 0.0, 0.0, None
         improper_k = improper_params[MMParam.improper_k]
         periodicity = torch.ones_like(improper_k) * 2.0
         phase = torch.ones_like(improper_k) * torch.pi
-        return cls._calc_dihedral_energy_forces(
+        n_impropers = improper_idx.shape[0]
+        n_molecules = improper_counts.shape[0]
+
+        # A single predicted k represents the permutation-symmetric sum of
+        # the three cyclic impropers emitted to ITP, with k/3 on each row.
+        improper_idx_1 = improper_idx[:, [0, 2, 3, 1]]
+        improper_idx_2 = improper_idx[:, [0, 3, 1, 2]]
+        improper_idx = torch.cat([improper_idx, improper_idx_1, improper_idx_2], dim=0)
+        improper_k = improper_k.repeat(3, 1) / 3.0
+        periodicity = periodicity.repeat(3, 1)
+        phase = phase.repeat(3, 1)
+        improper_counts = improper_counts.repeat(3)
+
+        energy, forces, hessian = cls._calc_dihedral_energy_forces(
             mol_coords,
             improper_idx,
             improper_counts,
@@ -416,6 +430,19 @@ class ClassicalForceField:
             phase,
             calc_partial_hessian,
         )
+        energy = energy.reshape(3, n_molecules, mol_coords.shape[1]).sum(dim=0)
+
+        if hessian is not None:
+            hessian_0, hessian_1, hessian_2 = torch.split(hessian, n_impropers, dim=0)
+            inverse_1 = torch.tensor([0, 3, 1, 2], device=hessian.device)
+            inverse_2 = torch.tensor([0, 2, 3, 1], device=hessian.device)
+            hessian_1 = hessian_1.reshape(n_impropers, mol_coords.shape[1], 4, 4, 9)
+            hessian_1 = hessian_1.index_select(2, inverse_1).index_select(3, inverse_1)
+            hessian_2 = hessian_2.reshape(n_impropers, mol_coords.shape[1], 4, 4, 9)
+            hessian_2 = hessian_2.index_select(2, inverse_2).index_select(3, inverse_2)
+            hessian = hessian_0 + hessian_1.reshape_as(hessian_0) + hessian_2.reshape_as(hessian_0)
+
+        return energy, forces, hessian
 
     @classmethod
     def calc_nonbonded14(

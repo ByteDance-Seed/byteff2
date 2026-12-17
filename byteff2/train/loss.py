@@ -298,6 +298,13 @@ def loss_func(preds: dict, data: Union[MonoData, ClusterData], loss_type: LossTy
 
     elif loss_type is LossType.Partial_Hessian_MAPE:
         mask_threshold = pop_kwarg("mask_threshold", 1e4)
+        include_proper = pop_kwarg("include_proper", True)
+        if not isinstance(include_proper, bool):
+            raise TypeError("Partial_Hessian_MAPE include_proper must be a bool")
+        hessian_terms = [MMTerm.bond, MMTerm.angle]
+        if include_proper:
+            hessian_terms.append(MMTerm.proper)
+        hessian_terms.append(MMTerm.improper)
 
         def _to_global_idx(
             local_idx: torch.Tensor,
@@ -326,14 +333,14 @@ def loss_func(preds: dict, data: Union[MonoData, ClusterData], loss_type: LossTy
         results = CFF.energy_force(
             data,
             trainable_params,
-            [MMTerm.bond, MMTerm.angle, MMTerm.proper, MMTerm.improper],
+            hessian_terms,
             calc_partial_hessian=True,
         )
         partial_hessian_label = data["partial_hessian"]
         partial_hessian_pred = torch.zeros_like(partial_hessian_label)
         shifts = data.get_count("partial_hessian", idx=None)
         n_conf = partial_hessian_label.shape[1]
-        for term in MMTerm:
+        for term in hessian_terms:
             term_hessian = results[term.name][2]
             if term_hessian is None:
                 continue
