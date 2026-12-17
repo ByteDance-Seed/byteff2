@@ -204,6 +204,67 @@ def test_loss_func_partial_hessian_mape_masks_large_entries(monkeypatch):
     assert loss.item() == pytest.approx(0.0)
 
 
+def test_loss_func_partial_hessian_mape_can_exclude_proper(monkeypatch):
+    observed_terms = None
+
+    def fake_energy_force(_data, _params, terms, **_kwargs):
+        nonlocal observed_terms
+        observed_terms = terms
+        results = {}
+        for term in terms:
+            width = MMTERM_WIDTH[term]
+            hessian = None
+            if term is MMTerm.bond:
+                hessian = torch.zeros((1, 1, width * width, 9), dtype=torch.float64)
+            results[term.name] = (None, None, hessian)
+        return results
+
+    monkeypatch.setattr(loss_mod, "CFF", SimpleNamespace(energy_force=fake_energy_force))
+    payload = {
+        "partial_hessian": torch.zeros((1, 1, 9), dtype=torch.float64),
+        "coords": torch.zeros((4, 1, 3), dtype=torch.float64),
+        "bond_rec_0_1": torch.zeros((1,), dtype=torch.long),
+        "bond_rec_1_0": torch.zeros((1,), dtype=torch.long),
+    }
+    counts = {
+        "partial_hessian": torch.tensor([1], dtype=torch.long),
+        "bond": torch.tensor([1], dtype=torch.long),
+        "angle": torch.tensor([0], dtype=torch.long),
+        "improper": torch.tensor([0], dtype=torch.long),
+    }
+    data = DummyData(**payload, _counts=counts)
+    preds = {
+        "ff_parameters": {
+            "PreMMBonded.bond_k": torch.ones((1, 1), dtype=torch.float64),
+            "PreMMBonded.bond_r0": torch.ones((1, 1), dtype=torch.float64),
+            "PreMMBonded.angle_k": torch.ones((1, 1), dtype=torch.float64),
+            "PreMMBonded.angle_d0": torch.ones((1, 1), dtype=torch.float64),
+            "PreMMBonded.proper_k": torch.ones((1, 4), dtype=torch.float64),
+            "PreMMBonded.improper_k": torch.ones((1, 1), dtype=torch.float64),
+        }
+    }
+
+    loss = loss_func(
+        preds,
+        data,
+        LossType.Partial_Hessian_MAPE,
+        include_proper=False,
+    )
+
+    assert observed_terms == [MMTerm.bond, MMTerm.angle, MMTerm.improper]
+    assert loss.item() == pytest.approx(0.0)
+
+
+def test_loss_func_partial_hessian_mape_rejects_non_boolean_include_proper():
+    with pytest.raises(TypeError, match="include_proper must be a bool"):
+        loss_func(
+            {"ff_parameters": {}},
+            DummyData(),
+            LossType.Partial_Hessian_MAPE,
+            include_proper="false",
+        )
+
+
 def test_loss_func_boltzmann_soft_mse_and_l1_norm_support_circstd_mask(monkeypatch):
     monkeypatch.setattr(
         loss_mod,

@@ -129,13 +129,13 @@ xtb --version
 
 ### Model Weights and Data
 The model weights and example data are available on the
-[`v1.1.0` branch of ByteDance-Seed/byteff2 on Hugging Face](https://huggingface.co/ByteDance-Seed/byteff2/tree/v1.1.0).
-Use this branch with ByteFF2 1.1.0; the default Hugging Face branch may contain a different resource layout.
+[`v1.1.1` branch of ByteDance-Seed/byteff2 on Hugging Face](https://huggingface.co/ByteDance-Seed/byteff2/tree/v1.1.1).
+Use this branch with ByteFF2 1.1.1; the default Hugging Face branch may contain a different resource layout.
 
 The repository contains:
 - **ByteFF-26**:
   - `ByteFF-26/data/training/{hessian,torsion}/` — example training data.
-  - `ByteFF-26/models/member-01` through `member-05` — the five-member ensemble; members use seeds 43 through 47.
+  - `ByteFF-26/models/member-01` through `member-05` — the five-member ensemble.
 - **ByteFF-Pol-25**:
   - `ByteFF-Pol-25/data/training/cluster/` — example training data and companion metadata.
   - `ByteFF-Pol-25/data/validation/` — validation dataset and its co-located configuration.
@@ -145,8 +145,8 @@ Install the Hugging Face CLI, choose a directory outside the Python package, and
 
 ```bash
 pip install -U "huggingface_hub[cli]"
-export BYTEFF2_ASSET_ROOT="$HOME/.cache/byteff2/v1.1.0"
-hf download ByteDance-Seed/byteff2 --revision v1.1.0 --local-dir "$BYTEFF2_ASSET_ROOT"
+export BYTEFF2_ASSET_ROOT="$HOME/.cache/byteff2/v1.1.1"
+hf download ByteDance-Seed/byteff2 --revision v1.1.1 --local-dir "$BYTEFF2_ASSET_ROOT"
 ```
 
 ByteFF2 reads resources directly from `BYTEFF2_ASSET_ROOT`; no files need to be copied into `byteff2/`.
@@ -158,11 +158,11 @@ For model inference only, download the model you need instead of the full reposi
 
 ```bash
 # ByteFF-26: all five ensemble members
-hf download ByteDance-Seed/byteff2 --revision v1.1.0 \
+hf download ByteDance-Seed/byteff2 --revision v1.1.1 \
   --include "ByteFF-26/models/*" --local-dir "$BYTEFF2_ASSET_ROOT"
 
 # ByteFF-Pol-25
-hf download ByteDance-Seed/byteff2 --revision v1.1.0 \
+hf download ByteDance-Seed/byteff2 --revision v1.1.1 \
   --include "ByteFF-Pol-25/model/*" --local-dir "$BYTEFF2_ASSET_ROOT"
 ```
 
@@ -170,11 +170,11 @@ Training and validation examples also require their corresponding data:
 
 ```bash
 # ByteFF training data
-hf download ByteDance-Seed/byteff2 --revision v1.1.0 \
+hf download ByteDance-Seed/byteff2 --revision v1.1.1 \
   --include "ByteFF-26/data/training/*" --local-dir "$BYTEFF2_ASSET_ROOT"
 
 # ByteFF-Pol training and validation data
-hf download ByteDance-Seed/byteff2 --revision v1.1.0 \
+hf download ByteDance-Seed/byteff2 --revision v1.1.1 \
   --include "ByteFF-Pol-25/data/*" --local-dir "$BYTEFF2_ASSET_ROOT"
 ```
 
